@@ -1,0 +1,100 @@
+// Prisma schema for Twin Care Analytics
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// User/Family model
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  children  Child[]
+  analyses  Analysis[]
+}
+
+// Child model (for twins or multiple children)
+model Child {
+  id          String    @id @default(cuid())
+  name        String
+  birthDate   DateTime
+  gender      String?
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  activities  Activity[]
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([userId])
+}
+
+// Unified activity model for all tracking types
+model Activity {
+  id            String   @id @default(cuid())
+  childId       String
+  child         Child    @relation(fields: [childId], references: [id], onDelete: Cascade)
+
+  activityType  ActivityType
+  startTime     DateTime
+  endTime       DateTime?
+  duration      Int?      // in minutes, calculated or manual
+
+  // Flexible metadata for different activity types
+  metadata      Json?     // Stores type-specific data
+  notes         String?
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([childId, activityType, startTime])
+  @@index([childId, startTime])
+}
+
+enum ActivityType {
+  FEED
+  DIAPER
+  SLEEP
+  GROWTH
+  MEDICINE
+  ACTIVITY
+  MILESTONE
+}
+
+// AI Analysis results
+model Analysis {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  analysisDate    DateTime @default(now())
+  analysisType    AnalysisType
+
+  // Child IDs included in this analysis (for twin comparisons)
+  childIds        String[]
+
+  // Analysis results stored as structured JSON
+  insights        Json
+  recommendations Json
+  parentalWellbeingIndicators Json?
+
+  createdAt       DateTime @default(now())
+
+  @@index([userId, analysisDate])
+}
+
+enum AnalysisType {
+  DAILY
+  WEEKLY
+  ON_DEMAND
+  COMPARATIVE
+}
